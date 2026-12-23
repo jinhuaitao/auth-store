@@ -827,9 +827,38 @@ const commonHead = `
   .scan-overlay { position: absolute; top:0; left:0; right:0; bottom:0; border: 2px solid rgba(255,255,255,0.5); box-sizing: border-box; }
   
   .text-center { text-align: center; } .text-sub { color: var(--text-sub); font-size: 0.9rem; } .mt-4 { margin-top: 1rem; } .flex-gap { display: flex; gap: 10px; } .hidden { display: none; }
-  .settings-section { margin-bottom: 20px; }
-  .settings-title { font-size: 0.9rem; font-weight: 600; color: var(--text-sub); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .settings-card { width:100%; max-width:360px; margin:0; max-height:88vh; overflow-y:auto; padding:18px 16px; box-sizing:border-box; }
+  .settings-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .settings-head h2 { margin:0; font-size:1.15rem; text-align:left; }
+  .settings-close { background:none; border:none; color:var(--text-sub); font-size:1.05rem; cursor:pointer; padding:6px 8px; border-radius:8px; line-height:1; }
+  .settings-close:hover { background:var(--icon-btn-hover); color:var(--text-main); }
+  .settings-user { display:flex; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:var(--bg); margin-bottom:16px; }
+  .settings-avatar { width:38px; height:38px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1rem; flex-shrink:0; }
+  .settings-user-info { flex:1; min-width:0; }
+  .settings-user-name { font-weight:700; font-size:.98rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .settings-user-sub { font-size:.78rem; color:var(--text-sub); margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .role-badge { font-size:.68rem; font-weight:700; padding:2px 7px; border-radius:999px; background:var(--primary); color:#fff; }
+  .role-badge.user { background:var(--bar-bg); color:var(--text-sub); }
+  .settings-group { margin-bottom:16px; }
+  .settings-group-title { font-size:.72rem; font-weight:700; color:var(--text-sub); margin:0 0 8px 4px; letter-spacing:.6px; text-transform:uppercase; }
+  .settings-group-card { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--card-bg); }
+  .settings-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; background:transparent; border:none; border-bottom:1px solid var(--border); color:var(--text-main); text-decoration:none; cursor:pointer; text-align:left; font-family:inherit; font-size:.95rem; box-sizing:border-box; }
+  .settings-row:last-child { border-bottom:none; }
+  .settings-row:hover { background:var(--list-hover); }
+  .settings-row.static, .settings-row.disabled { cursor:default; }
+  .settings-row.static:hover, .settings-row.disabled:hover { background:transparent; }
+  .settings-row.disabled { opacity:.55; }
+  .settings-row-icon { width:34px; height:34px; border-radius:10px; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+  .settings-row-body { flex:1; min-width:0; }
+  .settings-row-title { font-weight:600; font-size:.95rem; display:flex; align-items:center; gap:6px; }
+  .settings-row-sub { font-size:.78rem; color:var(--text-sub); margin-top:2px; line-height:1.35; }
+  .settings-row-arrow { color:var(--text-sub); opacity:.55; font-size:.95rem; flex-shrink:0; }
+  .settings-row.danger .settings-row-title { color:var(--danger); }
+  .settings-row.danger .settings-row-icon { background:var(--danger-bg); }
+  .theme-seg { display:flex; gap:6px; padding:12px 14px; }
+  .theme-seg button { flex:1; padding:9px 6px; border-radius:9px; border:1px solid var(--border); background:transparent; color:var(--text-main); font-size:.82rem; font-weight:600; cursor:pointer; font-family:inherit; }
+  .theme-seg button.active { border-color:var(--primary); background:var(--primary); color:#fff; }
+  .settings-foot { text-align:center; font-size:.72rem; color:var(--text-sub); opacity:.7; margin-top:12px; }
 
   /* 人机验证设置 */
   .ts-status { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; padding: 10px 12px; border-radius: 10px; margin-bottom: 15px; border: 1px solid var(--border); background: var(--bg); }
@@ -839,22 +868,37 @@ const commonHead = `
   .ts-msg.ok { color: #10b981; }
 </style>
 <script>
-  function initTheme() {
+  // 主题：支持 跟随系统 / 浅色 / 深色 三种偏好，统一存于 localStorage['theme']
+  function systemTheme() { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+  function currentThemePref() {
     const saved = localStorage.getItem('theme');
-    const system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', saved || system);
-    updateThemeIcon(saved || system);
+    return (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'system';
   }
+  function applyTheme(pref) {
+    const resolved = (pref === 'light' || pref === 'dark') ? pref : systemTheme();
+    document.documentElement.setAttribute('data-theme', resolved);
+    updateThemeIcon(resolved);
+    document.querySelectorAll('[data-theme-pref]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-theme-pref') === pref);
+    });
+  }
+  function setTheme(pref) { localStorage.setItem('theme', pref); applyTheme(pref); }
   function toggleTheme() {
     const current = document.documentElement.getAttribute('data-theme');
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('theme', next);
-    updateThemeIcon(next);
+    setTheme(current === 'dark' ? 'light' : 'dark');
   }
   function updateThemeIcon(theme) { const icon = document.getElementById('theme-icon'); if(icon) icon.innerText = theme === 'dark' ? '🌙' : '☀️'; }
   function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.className = 'toast show'; setTimeout(() => t.className = 'toast', 2000); }
-  initTheme();
+  // 系统主题变化时，仅「跟随系统」模式自动切换
+  (function () {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = function () { if (currentThemePref() === 'system') applyTheme('system'); };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  })();
+  applyTheme(currentThemePref());
+  // 脚本位于 head，首次执行时设置页按钮尚未解析，DOM 就绪后再同步一次分段选中态
+  document.addEventListener('DOMContentLoaded', function () { applyTheme(currentThemePref()); });
 </script>
 `;
 
@@ -893,7 +937,10 @@ function renderLoginPage(isError, msg, siteKey) {
                 const keys = await caches.keys();
                 await Promise.all(keys.map(key => caches.delete(key)));
             }
+            // 登录页会清空本地存储做安全清理，但主题偏好是纯外观设置，保留它避免每次登录后主题跳变
+            const themePref = localStorage.getItem('theme');
             localStorage.clear();
+            if (themePref) localStorage.setItem('theme', themePref);
             sessionStorage.clear();
             // [修复] 删除强制卸载 Service Worker 的逻辑，保留 PWA 能力
         } catch (e) { console.log('Cleanup error', e); }
@@ -947,6 +994,7 @@ function renderLoginPage(isError, msg, siteKey) {
 function renderDashboard(username, accounts, turnstileView) {
   // [安全修复] 后端转义用户名，防止 XSS
   const safeUsername = escapeHtml(username);
+  const avatarChar = escapeHtml(String(username || '?').slice(0, 1).toUpperCase());
   
   // [安全修复] 在注入 JSON 到 script 标签时，防止 </script> 闭合标签逃逸攻击
   const accountsJson = JSON.stringify(accounts || []).replace(/</g, '\\u003c');
@@ -966,30 +1014,91 @@ function renderDashboard(username, accounts, turnstileView) {
       </div>
       
       <div id="settingsModal" class="modal">
-         <div class="card" style="width:100%; max-width:340px; margin:0;">
-             <h2>⚙️ 设置</h2>
-             
-             <div class="settings-section">
-                <div class="settings-title">数据备份</div>
-                <div class="settings-grid">
-                    <a href="/backup" class="btn btn-outline btn-block">⬇️ 下载当前</a>
-                    <button onclick="openBackupModal()" class="btn btn-outline btn-block">🕒 备份历史</button>
+         <div class="card settings-card">
+             <div class="settings-head">
+                 <h2>⚙️ 设置</h2>
+                 <button type="button" class="settings-close" onclick="closeSettings()" aria-label="关闭">✕</button>
+             </div>
+
+             <div class="settings-user">
+                 <div class="settings-avatar">${avatarChar}</div>
+                 <div class="settings-user-info">
+                     <div class="settings-user-name">${safeUsername}</div>
+                     <div class="settings-user-sub">个人版 · 单账号</div>
+                 </div>
+             </div>
+
+             <div class="settings-group">
+                <div class="settings-group-title">账户</div>
+                <div class="settings-group-card">
+                    <a href="/logout" class="settings-row">
+                        <div class="settings-row-icon">🚪</div>
+                        <div class="settings-row-body">
+                            <div class="settings-row-title">退出登录</div>
+                            <div class="settings-row-sub">清除本设备的会话 Cookie，下次需重新输入主密码</div>
+                        </div>
+                        <div class="settings-row-arrow">›</div>
+                    </a>
                 </div>
              </div>
 
-             <div class="settings-section">
-                <div class="settings-title">安全设置</div>
-                <button onclick="openTurnstileModal()" class="btn btn-outline btn-block">🛡️ 人机验证 (Turnstile)</button>
+             <div class="settings-group">
+                <div class="settings-group-title">外观</div>
+                <div class="settings-group-card">
+                    <div class="theme-seg">
+                        <button type="button" data-theme-pref="system" onclick="setTheme('system')">跟随系统</button>
+                        <button type="button" data-theme-pref="light" onclick="setTheme('light')">☀️ 浅色</button>
+                        <button type="button" data-theme-pref="dark" onclick="setTheme('dark')">🌙 深色</button>
+                    </div>
+                </div>
              </div>
 
-             <div class="settings-section" style="margin-bottom:0">
-                <div class="settings-title">灾难恢复</div>
-                <button onclick="openRestoreModal()" class="btn btn-outline btn-block">↺ 进入恢复中心</button>
+             <div class="settings-group">
+                <div class="settings-group-title">数据与备份</div>
+                <div class="settings-group-card">
+                    <a href="/backup" class="settings-row">
+                        <div class="settings-row-icon">⬇️</div>
+                        <div class="settings-row-body">
+                            <div class="settings-row-title">下载当前数据</div>
+                            <div class="settings-row-sub">导出包含账号密钥的 JSON 文件，请妥善保管</div>
+                        </div>
+                        <div class="settings-row-arrow">›</div>
+                    </a>
+                    <button type="button" class="settings-row" onclick="openBackupModal()">
+                        <div class="settings-row-icon">🕒</div>
+                        <div class="settings-row-body">
+                            <div class="settings-row-title">备份历史</div>
+                            <div class="settings-row-sub">自动保留最近 20 份，可逐份下载</div>
+                        </div>
+                        <div class="settings-row-arrow">›</div>
+                    </button>
+                    <button type="button" class="settings-row" onclick="openRestoreModal()">
+                        <div class="settings-row-icon">↺</div>
+                        <div class="settings-row-body">
+                            <div class="settings-row-title">恢复中心</div>
+                            <div class="settings-row-sub">从本地 JSON 或云端备份覆盖当前数据，操作不可撤销</div>
+                        </div>
+                        <div class="settings-row-arrow">›</div>
+                    </button>
+                </div>
              </div>
 
-             <div class="mt-4">
-                <button onclick="closeSettings()" class="btn btn-block">完成</button>
+             <div class="settings-group">
+                <div class="settings-group-title">安全</div>
+                <div class="settings-group-card">
+                    <button type="button" class="settings-row" onclick="openTurnstileModal()">
+                        <div class="settings-row-icon">🛡️</div>
+                        <div class="settings-row-body">
+                            <div class="settings-row-title">人机验证 (Turnstile)</div>
+                            <div class="settings-row-sub" id="tsSettingSub">登录页验证码 · 加载中…</div>
+                        </div>
+                        <div class="settings-row-arrow">›</div>
+                    </button>
+                </div>
              </div>
+
+             <button type="button" onclick="closeSettings()" class="btn btn-block">完成</button>
+             <div class="settings-foot">Cloud Authenticator · ${PWA_VERSION}</div>
          </div>
       </div>
 
@@ -1114,7 +1223,12 @@ function renderDashboard(username, accounts, turnstileView) {
       const TV = ${tvJson};
       
       // 设置中心逻辑
-      function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
+      function openSettings() {
+          // 每次打开设置页同步一次主题分段按钮的选中态
+          applyTheme(currentThemePref());
+          tsRenderSettingSub();
+          document.getElementById('settingsModal').classList.add('open');
+      }
       function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
       
       function backToSettings() {
@@ -1123,6 +1237,27 @@ function renderDashboard(username, accounts, turnstileView) {
           document.getElementById('turnstileModal').classList.remove('open');
           openSettings();
       }
+
+      // 设置页「人机验证」一行的副标题，随状态实时更新
+      function tsRenderSettingSub() {
+          const el = document.getElementById('tsSettingSub');
+          if (!el) return;
+          if (TV.enabled && TV.source === 'settings') el.textContent = '已启用 · 来自应用内设置';
+          else if (TV.enabled && TV.source === 'env') el.textContent = '已启用 · 来自环境变量';
+          else el.textContent = '未启用 · 登录页不显示验证码';
+      }
+
+      // Esc 逐层关闭弹窗：子页面返回设置页，设置页则直接关闭
+      document.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          const subs = ['backupModal', 'restoreModal', 'turnstileModal'];
+          for (let i = 0; i < subs.length; i++) {
+              const el = document.getElementById(subs[i]);
+              if (el && el.classList.contains('open')) { backToSettings(); return; }
+          }
+          const sm = document.getElementById('settingsModal');
+          if (sm && sm.classList.contains('open')) closeSettings();
+      });
 
       // --- 人机验证设置 ---
       let tsClearArmed = false;
@@ -1147,6 +1282,7 @@ function renderDashboard(username, accounts, turnstileView) {
           box.innerHTML = '<span class="ts-dot"></span><span></span>';
           box.firstChild.style.background = color;
           box.lastChild.textContent = text;
+          tsRenderSettingSub();
       }
 
       function tsRefreshSecretHint() {
